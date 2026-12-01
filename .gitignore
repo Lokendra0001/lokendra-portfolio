@@ -4,3 +4,9 @@ out
 next-env.d.ts
 *.tsbuildinfo
 .env*
+
+# LinkedIn walkthrough videos: kept locally, not in the repository
+/portfolio-linkedin*.mp4
+
+# the template for .env.local holds no values, so it is safe to commit
+!.env.example

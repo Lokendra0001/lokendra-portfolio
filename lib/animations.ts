@@ -4,6 +4,10 @@ import Lenis from "lenis";
 
 gsap.registerPlugin(ScrollTrigger);
 
+// The loader plays once per page load. Coming back from another page (contact) in the same visit skips it;
+// a real refresh starts over, because this module is loaded afresh.
+let introSeen = false;
+
 export function initSite(root: HTMLElement) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -44,8 +48,13 @@ export function initSite(root: HTMLElement) {
     } else {
       const count = { v: 0 }, countEl = q(".loader__count span"), loader = q(".loader");
       const fromCentre = { each: 0.07, from: "center" as const };
-      const intro = gsap.timeline({ paused: true, onComplete: () => { lenis?.start(); ScrollTrigger.refresh(); } });
-      intro
+      const intro = gsap.timeline({ paused: true, onComplete: () => { introSeen = true; lenis?.start(); ScrollTrigger.refresh(); } });
+      if (introSeen) {
+        // no loader: just the hero arriving, timed to start as the page-change curtain lifts
+        gsap.set(".loader", { display: "none" });
+        root.classList.remove("is-loading");
+        intro.addLabel("hero", 0.25);
+      } else intro
         .from(".loader__word span", { yPercent: 115, duration: 1, ease: "expo.out", stagger: 0.05 })
         .from(".loader__top span, .loader__foot > *", { opacity: 0, y: 14, duration: 0.7, ease: "power2.out", stagger: 0.06 }, 0.2)
         // one number drives the count, the bar and the lime rising inside the letters (--p)
@@ -57,13 +66,22 @@ export function initSite(root: HTMLElement) {
         .to(".loader__cols i", { yPercent: -101, duration: 0.9, ease: "expo.inOut", stagger: fromCentre }, ">-0.25")
         .to(".loader__cols b", { yPercent: -101, duration: 0.9, ease: "expo.inOut", stagger: fromCentre }, "<0.14")
         .set(".loader", { display: "none" })
-        .from(".hero .line__in", rise, "-=0.5")
+        .addLabel("hero", "-=0.5");
+      intro
+        .from(".hero .line__in", rise, "hero")
         .from(".hero [data-fade]", { y: 26, opacity: 0, stagger: 0.1, duration: 1, ease: "power3.out" }, "-=0.9")
         .from(".nav", { opacity: 0, duration: 1, ease: "power2.out" }, "<") // opacity only: its transform belongs to the CSS hide/show
         .from(".player__in", { yPercent: 45, scale: 0.35, rotateX: 38, opacity: 0, duration: 1.6, ease: "expo.out" }, "-=1.1")
         .from(".player__play", { scale: 0, duration: 1, ease: "back.out(1.6)" }, "-=0.7");
       document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (!alive) return; window.scrollTo(0, 0); lenis?.scrollTo(0, { immediate: true, force: true }); intro.play(); })));
     }
+
+    /* ---------- hero video: plays only while it is on screen, from the start the first time ---------- */
+    const heroVid = q<HTMLVideoElement>(".player video");
+    ScrollTrigger.create({
+      trigger: ".player", start: "top 55%", end: "bottom 15%",
+      onToggle: (self) => { if (self.isActive) heroVid.play().catch(() => {}); else heroVid.pause(); },
+    });
 
     /* ---------- chrome: progress, nav, rotating headline word ---------- */
     gsap.to(".progress i", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
@@ -89,7 +107,38 @@ export function initSite(root: HTMLElement) {
       if (navEnd.getBoundingClientRect().top <= line) i = -1;
       navGo(i);
     };
-    ScrollTrigger.create({ onUpdate: navSpy, onRefresh: () => { const i = navCur; navCur = -2; navGo(i); if (i < 0) navCur = i; } });
+    // on small screens the bar gets out of the way while reading down and returns on the way up
+    // it hides as soon as you read down, and only comes back after a deliberate scroll up (not a twitch)
+    let navTurn = 0, navDir = 0, navLast = 0;
+    const navHide = (self: ScrollTrigger) => {
+      const y = self.scroll(), nav = q(".nav");
+      if (self.direction !== navDir) { navDir = self.direction; navTurn = navLast; } // where the scroll last changed direction
+      navLast = y;
+      if (innerWidth >= 900 || y < 160 || root.classList.contains("is-menu")) nav.classList.remove("is-hidden");
+      else if (navDir === 1 && y - navTurn > 12) nav.classList.add("is-hidden");
+      else if (navDir === -1 && navTurn - y > 90) nav.classList.remove("is-hidden");
+    };
+    const toTopBtn = q(".totop");
+    let toTopGone = false;
+    // click: a short rumble, then the button lifts off like a rocket while the page scrolls up under it
+    toTopBtn.addEventListener("click", () => {
+      if (reduce || toTopBtn.classList.contains("is-launch")) return;
+      toTopBtn.classList.add("is-launch");
+      toTopGone = true;
+      // once it has flown off it stays gone: it must not pop back into its corner while the page is still scrolling up
+      gsap.timeline({ onComplete: () => {
+        // snap it out of sight before putting it back in its corner, so there is no fade-out down there
+        toTopBtn.classList.add("is-gone"); toTopBtn.classList.remove("is-on", "is-launch"); gsap.set(toTopBtn, { clearProps: "transform" });
+        setTimeout(() => toTopBtn.classList.remove("is-gone"), 100);
+      } })
+        .to(toTopBtn, { x: "random(-3, 3)", y: "random(-2, 2)", duration: 0.045, repeat: 7, repeatRefresh: true, ease: "none" })
+        .to(toTopBtn, { x: 0, y: () => -(innerHeight + 160), scaleX: 0.88, scaleY: 1.18, duration: 0.95, ease: "power3.in" });
+    });
+    const toTopSpy = (self: ScrollTrigger) => {
+      const far = self.scroll() > innerHeight * 0.8;
+      if (!far) toTopGone = false; // back near the top: the next scroll down may show it again
+      toTopBtn.classList.toggle("is-on", far && !toTopGone); toTopBtn.style.setProperty("--sp", self.progress.toFixed(4)); };
+    ScrollTrigger.create({ onUpdate: (self) => { navSpy(); navHide(self); toTopSpy(self); }, onRefresh: () => { const i = navCur; navCur = -2; navGo(i); if (i < 0) navCur = i; } });
     navLinks.forEach((a, i) => a.addEventListener("click", () => { navLock = performance.now() + 1500; navGo(i); }));
     const words = qa(".swap span");
     if (!reduce) {
@@ -165,7 +214,7 @@ export function initSite(root: HTMLElement) {
       // Cards under the pile are dimmed by an overlay (--dim), not a CSS filter: toggling a
       // filter re-rasterises the card and made it blink the moment the next one landed.
       // each card rests at its own slight angle, as if tossed onto the pile
-      const TILT = [-2.4, 1.8, -1.4, 2.6, -1.9, 1.3];
+      const TILT = [-2.4, 1.8, -1.4, 2.6, -1.9, 1.3].map((t) => (innerWidth < 700 ? t * 0.45 : t)); // gentler on a phone, where a tilted card runs off the screen
       // the first card arrives straight with the page and tips over as the section pins
       gsap.fromTo(pile[0], { rotation: 0 }, { rotation: TILT[0], ease: "back.out(2.5)", immediateRender: false, scrollTrigger: { trigger: ".pile", start: "top 35%", end: "top top", scrub: 0.5 } });
       pile.forEach((card, i) => {

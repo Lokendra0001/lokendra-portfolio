@@ -158,9 +158,15 @@ export const steps = [
 ];
 
 export const faqs = [
+  ["Who is Lokendra Rajpurohit?", "A full-stack developer based in Surat, India. I build business websites, Shopify stores, custom web apps and AI automations, and I also handle SEO. I take on selected freelance projects for clients anywhere."],
   ["What kinds of websites do you build?", "Business and local-service websites, Shopify stores, custom web apps and dashboards, and AI automation for Instagram and WhatsApp. I also do SEO work on new and existing sites, and build custom Claude skills and AI workflows."],
-  ["Are domain and hosting fees included?", "No. Those are paid directly to the providers, on accounts that you own. I set everything up and hand over the access."],
+  ["Do you build and customise Shopify stores?", "Yes. Store setup, theme customisation in Liquid, product and collection structure, and custom features such as bundle builders and wishlists."],
+  ["Do you offer SEO services?", "Yes. Technical SEO audits, on-page fixes, page speed and Core Web Vitals, schema markup and Search Console setup, for new builds and for sites that already exist."],
+  ["Can you automate Instagram and WhatsApp replies?", "Yes. Instagram comment and DM auto-replies, WhatsApp keyword flows, lead capture and follow-up sequences, built on the official Meta Graph and WhatsApp Cloud APIs."],
+  ["Do you work with clients outside India?", "Yes. I'm based in Surat and work remotely with clients anywhere, by email, WhatsApp or call."],
   ["How is the cost decided?", "After a short discussion about what you need, I send a written estimate with the scope and timeline. Nothing starts until you approve it."],
-  ["How do we get started?", "Send a message by email or WhatsApp with a few lines about the project. I'll reply with questions or a time to talk."],
+  ["Are domain and hosting fees included?", "No. Those are paid directly to the providers, on accounts that you own. I set everything up and hand over the access."],
+  ["Who owns the website once it is built?", "You do. The source code, domain accounts and deployment are all handed over to you."],
+  ["How do we get started?", "Send a message through the contact form, by email or on WhatsApp with a few lines about the project. I'll reply with questions or a time to talk."],
 ];
 

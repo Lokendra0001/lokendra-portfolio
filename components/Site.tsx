@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReelPlayer from "./ReelPlayer";
+import WipeLink from "./WipeLink";
 import { initSite } from "@/lib/animations";
 import { contact, facts, faqs, journey, manifesto, projects, promises, services, stack, steps } from "@/lib/data";
 import { icons } from "@/lib/icons";
@@ -75,6 +76,17 @@ export default function Site() {
   const [faq, setFaq] = useState(0);
   const [copied, setCopied] = useState("Copy address");
   const [reel, setReel] = useState(false);
+  const [menu, setMenu] = useState(false);
+  // the phone menu covers the page: stop it scrolling underneath, close on Escape
+  useEffect(() => {
+    // toggled on the element, not through className: the intro script owns the other classes on it
+    root.current!.classList.toggle("is-menu", menu);
+    if (!menu) return;
+    document.documentElement.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    addEventListener("keydown", onKey);
+    return () => { document.documentElement.style.overflow = ""; removeEventListener("keydown", onKey); };
+  }, [menu]);
 
   useEffect(() => initSite(root.current!), []);
 
@@ -126,8 +138,34 @@ export default function Site() {
           <span className="nav__pill" aria-hidden="true" />
           {links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
         </nav>
-        <a className="btn btn--sm" href="#contact">Let&apos;s talk</a>
+        <WipeLink className="btn btn--sm" href="/contact">Let&apos;s talk</WipeLink>
+        <button className="nav__burger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} aria-controls="menu" onClick={() => setMenu(!menu)}><i /><i /></button>
       </header>
+
+      {/* back to top: appears after the first screen; its ring fills with how far down the page you are */}
+      <a className="totop" href="#top" aria-label="Back to top">
+        <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24.5" /><circle className="totop__ring" cx="26" cy="26" r="24.5" pathLength="1" /></svg>
+        <svg className="totop__rocket" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 1.8c3.1 2.6 4.7 6.200 4.700 9.900 0 1.700-.3 3.300-.9 4.700H8.200c-.6-1.400-.9-3-.9-4.700 0-3.700 1.600-7.300 4.700-9.900zM7.600 13.200 4.300 17.800l4.300-1.100zM16.400 13.200l3.300 4.600-4.300-1.100zM10.200 17.600h3.600l-.5 2h-2.600z" />
+          <circle cx="12" cy="9.600" r="1.900" />
+        </svg>
+        <i className="totop__flame" />
+      </a>
+
+      {/* phone and tablet menu: opens as a circle growing out of the burger */}
+      <div className="menu" id="menu" aria-hidden={!menu} data-lenis-prevent onClick={(e) => (e.target as HTMLElement).closest("a") && setMenu(false)}>
+        <nav aria-label="Menu">
+          {[...links, ["Contact", "#contact"]].map(([label, href], i) => (
+            <a key={href} href={href} tabIndex={menu ? 0 : -1} style={vars({ "--i": i })}><span>{pad(i + 1)}</span>{label}</a>
+          ))}
+        </nav>
+        <p className="menu__foot">
+          <a href={contact.whatsapp} target="_blank" rel="noopener" tabIndex={menu ? 0 : -1}>WhatsApp</a>
+          <a href={`mailto:${contact.email}`} tabIndex={menu ? 0 : -1}>Email</a>
+          <a href={contact.linkedin} target="_blank" rel="noopener" tabIndex={menu ? 0 : -1}>LinkedIn</a>
+          <a href={contact.github} target="_blank" rel="noopener" tabIndex={menu ? 0 : -1}>GitHub</a>
+        </p>
+      </div>
 
       {reel && <ReelPlayer src={REEL} poster="/showreel-poster.jpg?v=3" onClose={() => setReel(false)} />}
 
@@ -158,7 +196,8 @@ export default function Site() {
             <div className="stage__pin">
               <div className="player">
                 <div className="player__in">
-                  <video src={REEL} poster="/showreel-poster.jpg?v=3" autoPlay muted loop playsInline preload="metadata" />
+                  {/* no autoplay: it starts from the beginning when scrolled into view (see animations.ts) */}
+                  <video src={REEL} poster="/showreel-poster.jpg?v=3" muted loop playsInline preload="auto" />
                   <div className="player__top"><span>Showreel 2026</span><span>Lokendra Rajpurohit</span></div>
                   <button className="player__play magnet" onClick={() => setReel(true)} data-cursor="Play" aria-label="Play the showreel">
                     <svg viewBox="0 0 200 200" className="ring" aria-hidden="true">
@@ -357,7 +396,10 @@ export default function Site() {
               <p className="tag" data-fade>Contact</p>
               <h2><Lines lines={["Have a project", <>in <em>mind?</em></>]} /></h2>
               <p data-fade>Send a few lines about what you need. I&apos;ll reply with questions or a time to talk, then a written scope, timeline and estimate.</p>
-              <button className="btn btn--line" onClick={copy} data-fade>{copied}</button>
+              <div className="contact__cta" data-fade>
+                <WipeLink className="btn" href="/contact">Send a message <Arrow /></WipeLink>
+                <button className="btn btn--line" onClick={copy}>{copied}</button>
+              </div>
             </div>
             <ul className="ways">
               {ways.map(([k, v, href], i) => (
